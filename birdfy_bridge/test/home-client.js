@@ -3,7 +3,8 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
-import hc from "hap-controller";
+// Only the network part: the whole package loads a Bluetooth driver.
+import httpClient from "hap-controller/lib/transport/ip/http-client.js";
 import { FFMPEG } from "./fake-cloud.js";
 
 const tlv = (...items) => Buffer.concat(items.map(([t, v]) => Buffer.concat([Buffer.from([t, v.length]), v])));
@@ -16,7 +17,7 @@ const short = (type) => type.replace(/^0*([0-9A-F]+)-0000-1000-8000-0026BB765291
 async function freePort() { const s = createSocket("udp4"); s.bind(0, "127.0.0.1"); await once(s, "listening"); const { port } = s.address(); s.close(); return port; }
 
 export async function pairHome(port, pairing) {
-  const client = new hc.HttpClient(pairing.username, "127.0.0.1", port, undefined, { usePersistentConnections: true });
+  const client = new httpClient.default(pairing.username, "127.0.0.1", port, undefined, { usePersistentConnections: true });
   await client.pairSetup(pairing.pincode);
   const { accessories } = await client.getAccessories();
   const camera = accessories.find((a) => a.services.some((s) => short(s.type) === "110"));
