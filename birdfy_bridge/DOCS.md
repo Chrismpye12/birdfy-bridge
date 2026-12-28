@@ -22,10 +22,11 @@ Use Apple Home directly **or** through Scrypted, not both. For Scrypted, turn of
 ## The animal's name in Apple Home notifications
 
 Apple writes these notifications itself, but it names the sensor that saw something. With this option on, each kind of
-animal gets its own motion sensor, called "Blue Jay" or "Squirrel" for example.
+animal gets its own sensor, called "Blue Jay" or "Squirrel" for example. The sensors are part of the camera, so they
+don't fill up your Home app.
 
-1. Turn on **Name the animal in Apple Home** and restart the app. Animals from your recent visits appear in the Home app.
-2. In the Home app, open each sensor's settings, choose **Status and Notifications**, and turn notifications on. Apple
+1. Turn on **Name the animal in Apple Home** and restart the app. Animals from your recent visits are added to the camera.
+2. In the Home app, open the camera's settings and find the sensors there. Turn on notifications for each animal. Apple
    requires this for each sensor, on each iPhone.
 3. To avoid two notifications for one visit, turn them off for the camera's own motion. But if you keep them on, you
    also hear about new kinds of animals and birds that Birdfy can't name.

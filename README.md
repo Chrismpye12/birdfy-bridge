@@ -6,7 +6,7 @@ Brings Birdfy (Netvue) bird feeder cameras into **Apple Home** and **Scrypted**.
 - **Live view** on demand. The last bird photo shows, dimmed, while the camera wakes up.
 - **Stills** from the latest visit, without waking the camera.
 - **Motion** when Birdfy recognises a bird.
-- **The animal's name** in Apple Home notifications, as an option (a motion sensor for each kind of animal).
+- **The animal's name** in Apple Home notifications, as an option (a sensor for each kind of animal, grouped with the camera).
 
 > **Early version.** It has been tested against a simulated Birdfy cloud, not yet on every camera model. Birdfy has no
 > public interface, so a change on their side can break it. Not affiliated with Birdfy, Netvue or Apple.

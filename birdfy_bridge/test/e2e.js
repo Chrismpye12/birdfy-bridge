@@ -1,5 +1,6 @@
 // The whole chain, shared by the relay and VicoHome tests.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,8 +18,9 @@ export async function wholeChain({ vico, port }) {
   const cloud = await fakeCloud({ vico, wakeMs: 2500 });
   cloud.state.events = [birdEvent("old")];
   const api = new BirdfyApi({ email: "a@b.c", passwordHash: hashPassword("password"), udid: "u", rewriteUrl: cloud.rewriteUrl });
-  const config = { ...DEFAULTS, port, pollSeconds: 1, pairing: newPairing(), devices: await api.devices(), animalSensors: true, animals: ["House Finch"], onNewAnimal: (n) => learned.push(n) };
-  const learned = [];
+  const config = { ...DEFAULTS, port, pollSeconds: 1, pairing: newPairing(), devices: await api.devices(), animalSensors: true, onNewAnimal: (camera, name) => learned.push([camera, name]) };
+  const learned = [], cameraId = createHash("sha256").update(`${config.devices[0].serial}:0`).digest("hex").slice(0, 12);
+  config.animals = { [cameraId]: ["House Finch"], other: ["Robin"] };
   const running = await startBridge({ api, config, ffmpeg: FFMPEG, storage, bind: "127.0.0.1", peerOptions: { ...LOCAL_ICE, allowInsecure: true } });
   let stream;
   try {
@@ -36,11 +38,11 @@ export async function wholeChain({ vico, port }) {
     cloud.state.events = [birdEvent("new"), ...cloud.state.events];
     await until(() => home.read(home.motionId), 5000, "motion after a new visit");
 
-    // Each kind of animal has a sensor named after it: a remembered one, one from the old visit, and a brand new one.
-    assert.deepEqual((await home.animals()).map((a) => [a.name, a.motion]), [["House Finch", false], ["Blue Jay", true]]);
+    // Each kind of animal has a sensor in the camera, named after it: a remembered one, one from the old visit, and a brand new one.
+    assert.deepEqual((await home.animals()).map((a) => [a.name, a.present]), [["House Finch", false], ["Blue Jay", true]]);
     cloud.state.events = [birdEvent("newer", "Black-capped Chickadee"), ...cloud.state.events];
-    await until(async () => (await home.animals()).some((a) => a.name === "Black-capped Chickadee" && a.motion), 5000, "a sensor for a new animal");
-    assert.deepEqual(learned, ["Blue Jay", "Black-capped Chickadee"]);
+    await until(async () => (await home.animals()).some((a) => a.name === "Black-capped Chickadee" && a.present), 5000, "a sensor for a new animal");
+    assert.deepEqual(learned, [[cameraId, "Blue Jay"], [cameraId, "Black-capped Chickadee"]]);
 
     // Live view: the photo first, then the red live picture.
     stream = await home.openStream();

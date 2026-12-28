@@ -27,11 +27,13 @@ export async function pairHome(port, pairing) {
   return {
     client, accessories, camera, motionId,
     read: async (id) => (await client.getCharacteristics([id])).characteristics[0].value,
-    /** The motion sensors that aren't part of the camera, as [{ name, motion }]. */
+    /** The animal sensors inside the camera, as [{ name, present }]. */
     async animals() {
-      const all = (await client.getAccessories()).accessories.filter((a) => a.aid !== camera.aid && a.services.some((s) => short(s.type) === "85"));
-      const value = (a, service, type) => a.services.find((s) => short(s.type) === service).characteristics.find((c) => short(c.type) === type).value;
-      return all.map((a) => ({ name: value(a, "3E", "23"), motion: Boolean(value(a, "85", "22")) }));
+      const all = (await client.getAccessories()).accessories;
+      if (all.length !== accessories.length) throw new Error("the animals must not add accessories");
+      const value = (s, type) => s.characteristics.find((c) => short(c.type) === type).value;
+      return all.find((a) => a.aid === camera.aid).services.filter((s) => short(s.type) === "86")
+        .map((s) => ({ name: value(s, "E3"), present: value(s, "71") === 1 }));
     },
     async openStream({ width = 1280, height = 720 } = {}) {
       const session = randomBytes(16), key = randomBytes(16), salt = randomBytes(14);

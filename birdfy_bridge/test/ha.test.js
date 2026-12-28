@@ -67,7 +67,7 @@ test("Home Assistant app: starts, streams, reports visits, and keeps strangers o
     await until(() => cloud.state.closes === 1 && cloud.state.streaming === 0, 10_000, "the camera to go back to sleep");
     assert.deepEqual(cloud.state.bad, []);
 
-    await until(() => JSON.parse(readFileSync(join(dir, "state.json"))).animals?.includes("Blue Jay"), 5000, "the animal to be remembered");
+    await until(() => JSON.parse(readFileSync(join(dir, "state.json"))).animals?.[camera.id]?.includes("Blue Jay"), 5000, "the animal to be remembered");
 
     // A restart keeps the key and the Home pairing, also while Birdfy is down.
     const before = readFileSync(join(dir, "state.json"), "utf8");
