@@ -1,0 +1,29 @@
+name: Birdfy Bridge
+version: "1.0.0"
+slug: birdfy_bridge
+description: Birdfy bird feeder cameras in Apple Home and Scrypted
+url: https://github.com/Chrismpye12/birdfy-bridge
+arch:
+  - aarch64
+  - amd64
+stage: experimental
+# HomeKit pairing and video need to reach Apple devices directly.
+host_network: true
+ingress: true
+ingress_port: 47130
+panel_icon: mdi:bird
+panel_title: Birdfy
+options:
+  homekit: true
+  quality: 720p
+  birds_only: true
+  poll_seconds: 60
+  max_live_minutes: 10
+schema:
+  email: email
+  password: password
+  homekit: bool
+  quality: list(720p|1080p)
+  birds_only: bool
+  poll_seconds: int(30,900)
+  max_live_minutes: int(1,30)

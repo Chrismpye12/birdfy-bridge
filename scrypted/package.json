@@ -1,0 +1,22 @@
+{
+  "name": "birdfy-bridge-scrypted",
+  "version": "1.0.0",
+  "description": "Birdfy bird feeder cameras for Scrypted, through the Birdfy Bridge app",
+  "private": true,
+  "scripts": {
+    "build": "NODE_ENV=production scrypted-webpack",
+    "deploy": "NODE_ENV=production scrypted-deploy"
+  },
+  "keywords": ["scrypted", "plugin", "birdfy"],
+  "scrypted": {
+    "name": "Birdfy",
+    "type": "DeviceProvider",
+    "interfaces": ["DeviceProvider", "Settings"],
+    "pluginDependencies": ["@scrypted/prebuffer-mixin", "@scrypted/snapshot"]
+  },
+  "devDependencies": {
+    "@scrypted/sdk": "0.5.71",
+    "@types/node": "^22.0.0",
+    "scrypted": "1.3.25"
+  }
+}

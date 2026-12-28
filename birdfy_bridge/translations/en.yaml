@@ -1,0 +1,20 @@
+configuration:
+  email:
+    name: Birdfy email
+    description: Best a second Birdfy account that the camera is shared with. Your main account may get signed out on your phone.
+  password:
+    name: Birdfy password
+  homekit:
+    name: Apple Home
+    description: Add the camera to Apple Home directly. Turn this off if you bring it into Apple Home through Scrypted, or it will appear twice.
+  quality:
+    name: Video quality
+    description: 720p suits a Raspberry Pi. 1080p needs a faster machine.
+  birds_only:
+    name: Only birds
+    description: Report motion only when Birdfy recognises a bird.
+  poll_seconds:
+    name: Check for visits every (seconds)
+  max_live_minutes:
+    name: Longest live view (minutes)
+    description: Live views stop after this time to save the camera's battery.
