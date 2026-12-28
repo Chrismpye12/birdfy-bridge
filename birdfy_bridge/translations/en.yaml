@@ -7,6 +7,9 @@ configuration:
   homekit:
     name: Apple Home
     description: Add the camera to Apple Home directly. Turn this off if you bring it into Apple Home through Scrypted, or it will appear twice.
+  animal_sensors:
+    name: Name the animal in Apple Home
+    description: Adds a motion sensor for each kind of animal, such as "Blue Jay", so its name is in the notification. Turn on notifications for each one in the Home app. Needs the Apple Home option; restart the app after changing this.
   quality:
     name: Video quality
     description: 720p suits a Raspberry Pi. 1080p needs a faster machine.

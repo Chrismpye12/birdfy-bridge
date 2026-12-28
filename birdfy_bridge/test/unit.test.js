@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BirdfyApi, BirdfyAuthError, BirdfyUnsupportedError, hashPassword, parseDevice, parseEvent } from "../src/birdfy-api.js";
-import { newPairing, VisitWatcher } from "../src/bridge.js";
+import { AnimalSensors, newPairing, VisitWatcher } from "../src/bridge.js";
 import { H264Assembler } from "../src/h264.js";
 import { vicoPacket, vicoSignalUrl } from "../src/live.js";
 import { birdEvent, fakeCloud } from "./fake-cloud.js";
@@ -81,6 +81,37 @@ test("cloud: an Agora-only camera gives a clear error", async () => {
     const api = new BirdfyApi({ email: "a@b.c", passwordHash: hashPassword("password"), udid: "u", rewriteUrl: cloud.rewriteUrl });
     await assert.rejects(api.relayStart("S1", 0), BirdfyUnsupportedError);
   } finally { await cloud.close(); }
+});
+
+test("animals: birds and other visitors get a name, people and unknown birds don't", () => {
+  const event = (...groups) => parseEvent({ id: "1", time: 1, description: { aiLabels: { 0: groups } } });
+  const objects = (...names) => names.map((desc) => ({ desc }));
+  assert.equal(event({ name: "bird", objects: objects("Bird", "Blue Jay") }).species, "Blue Jay");
+  assert.equal(event({ name: "bird", objects: objects("Unknown bird") }).species, null);
+  assert.equal(event({ name: "bird", objects: objects("Unknown bird") }).isBird, true);
+  assert.deepEqual([event({ name: "squirrel", objects: [{}] })].map((e) => [e.species, e.isBird]), [["squirrel", false]]);
+  assert.equal(event({ name: "animal", objects: objects("Squirrel") }).species, "Squirrel");
+  assert.equal(event({ name: "person", objects: objects("Person") }).species, null);
+  assert.equal(AnimalSensors.cleanName("black-capped chickadee (male)"), "Black-capped chickadee male");
+  assert.equal(AnimalSensors.cleanName("Steller\u2019s Jay"), "Steller's Jay");
+  assert.equal(AnimalSensors.cleanName("--"), "");
+});
+
+test("animals: a squirrel reaches its own sensor but not a camera that is only for birds", async () => {
+  let events = [parseEvent(birdEvent("old", "Blue Jay"))];
+  const log = [];
+  const w = new VisitWatcher({
+    api: { events: async () => events, eventPhoto: async () => null }, device: { serial: "S1", name: "Garden" }, birdsOnly: true, seconds: 60,
+    cameras: [{ setStill: async () => {}, motion: () => log.push("camera") }],
+    animals: { visit: (name, { quiet }) => log.push(quiet ? `(${name})` : name) },
+  });
+  await w.poll();
+  events = [parseEvent({ id: "s", time: 1, description: { aiLabels: { 0: [{ name: "squirrel", objects: [{}] }] } } }), ...events];
+  await w.poll();
+  assert.deepEqual(log, ["(Blue Jay)", "squirrel"]);
+  events = [parseEvent(birdEvent("b1", "House Finch")), parseEvent(birdEvent("b2", "House Finch")), ...events];
+  await w.poll();
+  assert.deepEqual(log.slice(2), ["camera", "House Finch"]);
 });
 
 test("visits: old ones stay quiet, a new bird counts once, other motion doesn't count", async () => {

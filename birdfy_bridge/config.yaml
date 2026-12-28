@@ -1,5 +1,5 @@
 name: Birdfy Bridge
-version: "1.0.0"
+version: "1.1.0"
 slug: birdfy_bridge
 description: Birdfy bird feeder cameras in Apple Home and Scrypted
 url: https://github.com/Chrismpye12/birdfy-bridge
@@ -15,6 +15,7 @@ panel_icon: mdi:bird
 panel_title: Birdfy
 options:
   homekit: true
+  animal_sensors: false
   quality: 720p
   birds_only: true
   poll_seconds: 60
@@ -23,6 +24,7 @@ schema:
   email: email
   password: password
   homekit: bool
+  animal_sensors: bool
   quality: list(720p|1080p)
   birds_only: bool
   poll_seconds: int(30,900)

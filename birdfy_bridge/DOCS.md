@@ -13,10 +13,25 @@ Use Apple Home directly **or** through Scrypted, not both. For Scrypted, turn of
 ## Options
 
 - **Apple Home**: offer the camera to Apple Home directly.
+- **Name the animal in Apple Home**: see below.
 - **Video quality**: 720p suits a Raspberry Pi; 1080p needs a faster machine.
 - **Only birds**: report motion only when Birdfy recognises a bird.
 - **Check for visits every**: 30 to 900 seconds.
 - **Longest live view**: live views stop after this time to save the camera's battery.
+
+## The animal's name in Apple Home notifications
+
+Apple writes these notifications itself, but it names the sensor that saw something. With this option on, each kind of
+animal gets its own motion sensor, called "Blue Jay" or "Squirrel" for example.
+
+1. Turn on **Name the animal in Apple Home** and restart the app. Animals from your recent visits appear in the Home app.
+2. In the Home app, open each sensor's settings, choose **Status and Notifications**, and turn notifications on. Apple
+   requires this for each sensor, on each iPhone.
+3. To avoid two notifications for one visit, turn them off for the camera's own motion. But if you keep them on, you
+   also hear about new kinds of animals and birds that Birdfy can't name.
+
+A new kind of animal gets its sensor on its first visit, so its notifications work from the second visit on. Turning
+the option off removes the sensors from Apple Home. It works with the direct Apple Home connection, not through Scrypted.
 
 ## If something doesn't work
 

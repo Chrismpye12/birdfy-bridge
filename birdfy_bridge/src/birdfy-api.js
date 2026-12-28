@@ -52,6 +52,9 @@ export function parseDevice(d) {
   };
 }
 
+const GENERIC = new Set(["bird", "unknown bird", "unknown", "animal"]);
+const NOT_ANIMALS = /^(person|people|human|face|vehicle|car|package|motion)$/i;
+
 export function parseEvent(d) {
   const id = d.alarmId || d.id;
   if (!id) return null;
@@ -62,19 +65,22 @@ export function parseEvent(d) {
     try { details = JSON.parse(details); } catch { details = null; }
   }
   if (!isObject(details)) details = {};
-  const counts = new Map();
+  const counts = new Map(), others = new Map();
+  const count = (map, name) => map.set(name, (map.get(name) || 0) + 1);
   for (const frame of Object.values(isObject(details.aiLabels) ? details.aiLabels : {})) {
     for (const group of Array.isArray(frame) ? frame : []) {
-      if (!isObject(group) || (group.name ?? "bird") !== "bird") continue;
+      if (!isObject(group)) continue;
+      const kind = String(group.name ?? "bird").trim();
       for (const o of group.objects || []) {
         const name = String(o?.desc || "").trim();
-        if (name) counts.set(name, (counts.get(name) || 0) + 1);
+        if (kind === "bird") { if (name) count(counts, name); }
+        else if (kind && !NOT_ANIMALS.test(kind)) count(others, name || kind); // squirrels and other visitors
       }
     }
   }
-  const species = [...counts].sort((a, b) => b[1] - a[1]).map(([n]) => n);
-  const named = species.filter((n) => n.toLowerCase() !== "bird");
-  const isBird = species.length > 0 || d.aiRecognitionStatus === "auto_success" ||
+  const named = [counts, others].flatMap((m) => [...m].sort((a, b) => b[1] - a[1]).map(([n]) => n))
+    .filter((n) => !GENERIC.has(n.toLowerCase()) && !NOT_ANIMALS.test(n));
+  const isBird = counts.size > 0 || d.aiRecognitionStatus === "auto_success" ||
     Boolean(Number(d.labelMask || 0) & BIRD_LABEL_MASK);
   return { id: String(id), time, isBird, species: named[0] || null, raw: d, details };
 }

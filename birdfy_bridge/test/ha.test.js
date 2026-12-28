@@ -26,7 +26,7 @@ test("Home Assistant app: starts, streams, reports visits, and keeps strangers o
   const cloud = await fakeCloud({ wakeMs: 1500 });
   cloud.state.events = [birdEvent("old")];
   writeFileSync(join(dir, "options.json"), JSON.stringify({
-    email: "a@b.c", password: "password", homekit: true, quality: "720p", birds_only: true, poll_seconds: 30, max_live_minutes: 10,
+    email: "a@b.c", password: "password", homekit: true, animal_sensors: true, quality: "720p", birds_only: true, poll_seconds: 30, max_live_minutes: 10,
   }));
   const app = runApp(dir, cloud);
   let ff;
@@ -66,6 +66,8 @@ test("Home Assistant app: starts, streams, reports visits, and keeps strangers o
     ff.kill("SIGKILL");
     await until(() => cloud.state.closes === 1 && cloud.state.streaming === 0, 10_000, "the camera to go back to sleep");
     assert.deepEqual(cloud.state.bad, []);
+
+    await until(() => JSON.parse(readFileSync(join(dir, "state.json"))).animals?.includes("Blue Jay"), 5000, "the animal to be remembered");
 
     // A restart keeps the key and the Home pairing, also while Birdfy is down.
     const before = readFileSync(join(dir, "state.json"), "utf8");

@@ -74,6 +74,9 @@ async function start() {
     config: {
       ...DEFAULTS, devices: state.devices, pairing: state.pairing, birdsOnly: options.birds_only !== false,
       pollSeconds: Math.max(30, options.poll_seconds || 60), maxLiveMinutes: options.max_live_minutes || 10,
+      animalSensors: options.animal_sensors === true, animals: state.animals,
+      // Remembered, so that the sensors keep their place and settings in Apple Home.
+      onNewAnimal: (name) => { state.animals = [...(state.animals || []), name]; saveState(); },
     },
   });
   for (const d of state.devices) log.info(`Camera: ${d.name} (${d.productCode || d.model})`);

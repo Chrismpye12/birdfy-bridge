@@ -17,6 +17,7 @@ const RESOLUTIONS = [
 ];
 const MOTION_MS = 10_000;
 const MAX_NETWORK_VIEWERS = 4;
+const MAX_ANIMALS = 100; // Apple allows 150 accessories on one bridge
 
 export class HomeCamera {
   constructor({ api, device, sensor, ffmpeg, config, peerOptions }) {
@@ -191,15 +192,70 @@ export class HomeCamera {
   }
 }
 
+/**
+ * A motion sensor for each kind of animal. Apple Home writes its notifications itself and names the sensor in them,
+ * so a sensor called "Blue Jay" is how the animal gets into the notification.
+ */
+export class AnimalSensors {
+  constructor({ bridge, known = [], onNew }) {
+    Object.assign(this, { bridge, onNew, sensors: new Map() });
+    known.forEach((name) => this.add(name));
+  }
+
+  /** Apple wants names that start and end with a letter or digit, with little punctuation. */
+  static cleanName(name) {
+    const s = name.normalize("NFC").replace(/[\u2018\u2019`]/g, "'").replace(/[^\p{L}\p{N}' -]+/gu, " ").replace(/\s+/g, " ")
+      .slice(0, 60).replace(/^[' -]+|[' -]+$/g, "");
+    return s && s[0].toUpperCase() + s.slice(1);
+  }
+
+  /** Makes sure this animal has a sensor, and returns it. */
+  add(animal) {
+    const name = AnimalSensors.cleanName(animal), key = name.toLowerCase();
+    if (!name || this.sensors.has(key)) return this.sensors.get(key);
+    if (this.sensors.size >= MAX_ANIMALS) return undefined; // the camera's own motion still reports it
+    const id = createHash("sha256").update(key).digest("hex").slice(0, 12);
+    const acc = new Accessory(name, uuid.generate(`birdfy-animal:${key}`));
+    acc.category = Categories.SENSOR;
+    acc.getService(Service.AccessoryInformation)
+      .setCharacteristic(Characteristic.Manufacturer, "Birdfy")
+      .setCharacteristic(Characteristic.Model, "Animal sensor")
+      .setCharacteristic(Characteristic.SerialNumber, id);
+    const motion = acc.addService(Service.MotionSensor, name).getCharacteristic(Characteristic.MotionDetected);
+    const sensor = { name, motion, timer: undefined };
+    this.sensors.set(key, sensor);
+    this.bridge.addBridgedAccessory(acc);
+    return sensor;
+  }
+
+  /** `quiet` only creates the sensor, for visits from before the bridge started. */
+  visit(animal, { quiet = false } = {}) {
+    const before = this.sensors.size;
+    const sensor = this.add(animal);
+    if (this.sensors.size > before) {
+      log.info(`New animal sensor in Apple Home: ${sensor.name}. Turn on its notifications in the Home app.`);
+      this.onNew?.(sensor.name);
+    }
+    if (!sensor || quiet) return;
+    sensor.motion.updateValue(true);
+    clearTimeout(sensor.timer);
+    sensor.timer = setTimeout(() => sensor.motion.updateValue(false), MOTION_MS);
+  }
+
+  close() { for (const s of this.sensors.values()) clearTimeout(s.timer); }
+}
+
 /** Watches Birdfy for new visits and passes them on as motion. */
 export class VisitWatcher {
-  constructor({ api, device, cameras, birdsOnly, seconds, onVisit }) {
-    Object.assign(this, { api, device, cameras, birdsOnly, seconds, onVisit });
+  constructor({ api, device, cameras, birdsOnly, seconds, onVisit, animals }) {
+    Object.assign(this, { api, device, cameras, birdsOnly, seconds, onVisit, animals });
     this.seen = null;
   }
 
   async poll() {
-    const events = (await this.api.events(this.device.serial)).filter((e) => e.isBird || !this.birdsOnly);
+    const counts = (e) => e.isBird || !this.birdsOnly;
+    // An animal with a sensor of its own is reported there, even when the camera's motion is only for birds.
+    const events = (await this.api.events(this.device.serial)).filter((e) => counts(e) || (this.animals && e.species));
     const first = this.seen === null;
     const fresh = first ? [] : events.filter((e) => !this.seen.has(e.id));
     const newest = first ? events[0] : fresh[0];
@@ -211,8 +267,14 @@ export class VisitWatcher {
     this.seen = new Set([...(this.seen || []), ...events.map((e) => e.id)].slice(-2000));
     if (fresh.length) {
       log.info(`${this.device.name}: new visit${fresh[0].species ? `: ${fresh[0].species}` : ""}`);
-      this.cameras[0].motion();
-      this.onVisit?.({ camera: this.cameras[0].id, species: fresh[0].species });
+      const main = fresh.find(counts);
+      if (main) {
+        this.cameras[0].motion();
+        this.onVisit?.({ camera: this.cameras[0].id, species: main.species });
+      }
+    }
+    if (this.animals) {
+      for (const name of new Set((first ? events : fresh).map((e) => e.species).filter(Boolean))) this.animals.visit(name, { quiet: first });
     }
     return fresh.length;
   }
@@ -254,11 +316,12 @@ export async function startBridge({ api, config, ffmpeg, storage, peerOptions, b
     .setCharacteristic(Characteristic.Model, "Birdfy Bridge")
     .setCharacteristic(Characteristic.SerialNumber, config.pairing.username.replaceAll(":", ""));
   const cameras = [], watchers = [], visits = new EventEmitter().setMaxListeners(50);
+  const animals = homekit && config.animalSensors ? new AnimalSensors({ bridge, known: config.animals, onNew: config.onNewAnimal }) : undefined;
   for (const device of config.devices) {
     const own = Array.from({ length: device.lenses }, (_, sensor) => new HomeCamera({ api, device, sensor, ffmpeg, config, peerOptions }));
     own.forEach((c) => bridge.addBridgedAccessory(c.accessory));
     cameras.push(...own);
-    watchers.push(new VisitWatcher({ api, device, cameras: own, birdsOnly: config.birdsOnly, seconds: config.pollSeconds, onVisit: (v) => visits.emit("visit", v) }));
+    watchers.push(new VisitWatcher({ api, device, cameras: own, birdsOnly: config.birdsOnly, seconds: config.pollSeconds, animals, onVisit: (v) => visits.emit("visit", v) }));
   }
   bridge.on(AccessoryEventTypes.PAIRED, () => log.info("Added to Apple Home"));
   bridge.on(AccessoryEventTypes.UNPAIRED, () => log.info("Removed from Apple Home"));
@@ -269,6 +332,7 @@ export async function startBridge({ api, config, ffmpeg, storage, peerOptions, b
     bridge, cameras, watchers, visits,
     async close() {
       watchers.forEach((w) => w.stop());
+      animals?.close();
       await Promise.all(cameras.map((c) => c.close()));
       if (homekit) await bridge.unpublish();
     },
